@@ -1,0 +1,43 @@
+# Result snapshot, reporting, and consolidation helpers for bg.sh.
+
+# Save consolidated results, preserving previous history.
+consolidate() {
+    local tmp_file="$JOBS_FILE.tmp"
+    local current_snapshot
+
+    current_snapshot="$(mktemp)"
+    snapshot >"$current_snapshot"
+
+    if [[ -f "$JOBS_FILE" ]]; then
+        jq -s '.[0] + .[1]' "$JOBS_FILE" "$current_snapshot" >"$tmp_file"
+    else
+        cp "$current_snapshot" "$tmp_file"
+    fi
+
+    mv "$tmp_file" "$JOBS_FILE"
+    rm -f "$current_snapshot"
+}
+
+# Display current results without modifying jobs.json.
+report() {
+    local result_files=("$RESULTS_DIR"/*.json)
+
+    if ((${#result_files[@]} > 0)); then
+        snapshot
+    elif [[ -f "$JOBS_FILE" ]]; then
+        cat "$JOBS_FILE"
+    else
+        printf '[]\n'
+    fi
+}
+
+# Consolidate all available worker results.
+snapshot() {
+    local result_files=("$RESULTS_DIR"/*.json)
+
+    if ((${#result_files[@]} == 0)); then
+        printf '[]\n'
+    else
+        jq -s '.' "${result_files[@]}"
+    fi
+}

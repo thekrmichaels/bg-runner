@@ -1,0 +1,78 @@
+# Request execution flow for bg.sh.
+
+# Run a request through Cactus.
+run_request() {
+    local prompt="$*"
+    local response
+
+    # Execute Cactus and capture its response
+    response="$("$CACTUS" --model "$MODEL" --tools "$TOOLS" --prompt "$prompt")" || {
+        echo "Cactus execution failed." >&2
+        return 1
+    }
+
+    # Validate the response from Cactus
+    if ! jq -e '.success == true and (.function_calls | type == "array")' <<<"$response" >/dev/null; then
+        echo "Cactus did not return valid function calls." >&2
+        printf '%s\n' "$response"
+        return 1
+    fi
+
+    # Clean up previous results
+    rm -f "$RESULTS_DIR"/*.json "$RESULTS_DIR"/*.tmp
+
+    local pids=() # Array to hold process IDs
+    local counter=0
+    local failed=0
+
+    # Process each function call from the response
+    while IFS= read -r call; do
+        local tool
+        local arguments
+        local script
+        local id
+
+        tool="$(jq -r '.name' <<<"$call")"
+        arguments="$(jq -c '.arguments' <<<"$call")"
+        script="$ROOT/tools/$tool.sh"
+
+        # Check if the tool is registered
+        if ! jq -e --arg name "$tool" 'any(.[]; .name == $name)' "$TOOLS" >/dev/null; then
+            echo "Tool not registered: $tool" >&2
+            failed=1
+            continue
+        fi
+
+        # Verify if the tool script exists
+        if [[ ! -f "$script" ]]; then
+            echo "Tool implementation not found: $script" >&2
+            failed=1
+            continue
+        fi
+
+        counter=$((counter + 1))
+        id="$$-$counter"
+
+        # Launch the tool in the background
+        bash "$WORKER" "$id" "$tool" "$arguments" "$prompt" "$response" &
+        pids+=("$!")
+
+        echo "Launched [$id]: $tool"
+
+    done < <(jq -c '.function_calls[]' <<<"$response")
+
+    # Wait for all background processes to complete
+    for pid in "${pids[@]}"; do
+        wait "$pid" || failed=1
+    done
+
+    # Consolidate results after all workers finish
+    consolidate
+
+    cat "$JOBS_FILE"
+
+    # Clean up temporary results
+    rm -f "$RESULTS_DIR"/*.json "$RESULTS_DIR"/*.tmp
+
+    return "$failed"
+}
