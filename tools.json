@@ -1,0 +1,70 @@
+[
+  {
+    "name": "create_incident",
+    "description": "Creates a new operational incident.",
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string",
+          "description": "Incident title. Copy the provided title verbatim."
+        },
+        "priority": {
+          "type": "string",
+          "options": ["low", "medium", "high", "critical"],
+          "default": "low",
+          "description": "Incident priority."
+        },
+        "category": {
+          "type": "string",
+          "options": ["infrastructure", "application", "security", "network"],
+          "default": "infrastructure",
+          "description": "Incident category."
+        }
+      },
+      "required": ["title", "priority", "category"]
+    }
+  },
+  {
+    "name": "restart_service",
+    "description": "Restarts an operational service.",
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "service": {
+          "type": "string",
+          "description": "Name of the service to restart."
+        }
+      },
+      "required": ["service"]
+    }
+  },
+  {
+    "name": "prueba",
+    "description": "Executes a test operation to verify the background task runner.",
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "mensaje": {
+          "type": "string",
+          "description": "Message to print."
+        }
+      },
+      "required": ["mensaje"]
+    }
+  },
+  {
+    "name": "espera",
+    "description": "Waits for a specified number of seconds.",
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "segundos": {
+          "type": "integer",
+          "description": "Number of seconds to wait."
+        }
+      },
+      "required": ["segundos"]
+    }
+  }
+]
